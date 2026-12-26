@@ -1,0 +1,165 @@
+DOKUMENTASI DETEKSI DAN PERBAIKAN ERROR
+TUGAS PROYEK PENGEMBANGAN APLIKASI BERBASIS WEB #3
+------------------------------------------------------------------
+
+Nama Mahasiswa : Farhan Firmansyah
+NPM            : 2514101068
+Mata Kuliah    : Pengembangan Aplikasi Berbasis Web
+Semester       : 3
+
+------------------------------------------------------------------
+
+1. ERROR SYNTAX (VARIABLE DEFINITION)
+------------------------------------------------------------------
+File           : proses-pendaftaran-2.php
+Baris (Est)    : Bagian ambil data formulir
+Kode Awal      :
+sekolah = $_POST['sekolah_asal'];
+Pesan Error    : Parse error: syntax error, unexpected token "="
+Jenis Error    : Syntax Error
+Penyebab       : Nama variabel ditulis tanpa tanda dollar ($), sehingga PHP gagal membaca seluruh file.
+Perbaikan      : Menambahkan tanda dollar sebelum nama variabel.
+Kode Baru      :
+$sekolah = $_POST['sekolah_asal'];
+
+------------------------------------------------------------------
+
+2. ERROR RUNTIME (PASSWORD DATABASE)
+------------------------------------------------------------------
+File           : koneksi.php
+Baris (Est)    : Baris $password
+Kode Awal      :
+$password = "12345";
+Pesan Error    : Fatal error: Uncaught mysqli_sql_exception: Access denied for user 'root'@'localhost' (using password: YES)
+Jenis Error    : Runtime Error
+Penyebab       : Password tidak sama dengan password MySQL. Pada XAMPP bawaan, password root kosong.
+                 (Jika MySQL Anda memang memakai password 12345, bagian ini tidak error.)
+Perbaikan      : Menyesuaikan password dengan konfigurasi lokal.
+Kode Baru      :
+$password = "";
+
+------------------------------------------------------------------
+
+3. ERROR RUNTIME (DATABASE BELUM DIBUAT)
+------------------------------------------------------------------
+File           : calon_siswa.sql
+Baris (Est)    : Awal script
+Kode Awal      :
+CREATE TABLE `calon_siswa` ( ... )
+Pesan Error    : Fatal error: Uncaught mysqli_sql_exception: Unknown database 'pendaftaran_siswa'
+Jenis Error    : Runtime Error
+Penyebab       : Script SQL hanya membuat tabel, tidak membuat database pendaftaran_siswa.
+Perbaikan      : Membuat dan memilih database sebelum membuat tabel.
+Kode Baru      :
+CREATE DATABASE IF NOT EXISTS `pendaftaran_siswa`;
+USE `pendaftaran_siswa`;
+
+------------------------------------------------------------------
+
+4. ERROR HANDLING (PENGECEKAN KONEKSI)
+------------------------------------------------------------------
+File           : koneksi.php
+Baris (Est)    : Blok if( !$db )
+Kode Awal      :
+$db = mysqli_connect(...);
+if( !$db ){ die(...); }
+Pesan Error    : Pesan "Gagal terhubung dengan database" tidak pernah muncul; yang tampil Fatal error beserta path file.
+Jenis Error    : Logic Error
+Penyebab       : Sejak PHP 8.1, mysqli secara default melempar exception saat gagal, sehingga blok if tidak dijalankan.
+Perbaikan      : Menggunakan try-catch dan tidak menampilkan detail error ke pengguna.
+Kode Baru      :
+try {
+    $db = mysqli_connect($server, $user, $password, $nama_database);
+} catch (mysqli_sql_exception $e) {
+    error_log($e->getMessage());
+    die("Gagal terhubung dengan database.");
+}
+
+------------------------------------------------------------------
+
+5. ERROR 404 (HALAMAN TUJUAN TIDAK ADA)
+------------------------------------------------------------------
+File           : proses-pendaftaran-2.php
+Baris (Est)    : Blok redirect
+Kode Awal      :
+header('Location: index.php?status=sukses');
+Pesan Error    : 404 Not Found
+Jenis Error    : Runtime Error / File Hilang
+Penyebab       : File index.php tidak ada di antara file yang diberikan.
+                 Catatan: komentar kode menulis 'indek.ph' (salah ketik), tetapi perintah header-nya sudah benar.
+Perbaikan      : Membuat file index.php dan memperbaiki komentar.
+Kode Baru      :
+(Lihat file index.php)
+
+------------------------------------------------------------------
+
+6. SECURITY VULNERABILITY (SQL INJECTION)
+------------------------------------------------------------------
+File           : proses-pendaftaran-2.php
+Baris (Est)    : Bagian buat query
+Kode Awal      :
+$sql = "INSERT INTO calon_siswa (...) VALUE ('$nama', ...)";
+$query = mysqli_query($db, $sql);
+Pesan Error    : Contoh, jika nama diisi Nur'aini:
+                 mysqli_sql_exception: You have an error in your SQL syntax (1064)
+Jenis Error    : Security Flaw / Runtime Error
+Penyebab       : Input pengguna dimasukkan langsung ke string SQL. Tanda kutip merusak query dan bisa
+                 dimanfaatkan untuk SQL Injection. (VALUE diterima MySQL; VALUES adalah bentuk yang lazim.)
+Perbaikan      : Menggunakan Prepared Statements.
+Kode Baru      :
+$sql = "INSERT INTO calon_siswa (nama, alamat, jenis_kelamin, agama, sekolah_asal) VALUES (?, ?, ?, ?, ?)";
+$stmt = mysqli_prepare($db, $sql);
+mysqli_stmt_bind_param($stmt, "sssss", $nama, $alamat, $jk, $agama, $sekolah);
+mysqli_stmt_execute($stmt);
+
+------------------------------------------------------------------
+
+7. ERROR VALIDASI (INPUT KOSONG)
+------------------------------------------------------------------
+File           : proses-pendaftaran-2.php
+Baris (Est)    : Bagian ambil data formulir
+Kode Awal      :
+$jk = $_POST['jenis_kelamin'];
+Pesan Error    : Warning: Undefined array key "jenis_kelamin"
+Jenis Error    : Runtime Warning
+Penyebab       : Jika radio button tidak dipilih, data jenis_kelamin tidak dikirim. Field lain juga boleh kosong.
+Perbaikan      : Memberi nilai default, memvalidasi di PHP, dan menambahkan atribut required di form.
+Kode Baru      :
+$jk = $_POST['jenis_kelamin'] ?? '';
+if ($jk === '') {
+    header('Location: index.php?status=gagal');
+    exit;
+}
+
+------------------------------------------------------------------
+
+8. ERROR SYNTAX (HTML DOCTYPE)
+------------------------------------------------------------------
+File           : form-daftar.php
+Baris (Est)    : Baris 1
+Kode Awal      :
+<DOCTYPE >
+Pesan Error    : Tidak ada pesan error PHP; browser merender halaman dalam Quirks Mode.
+Jenis Error    : Syntax Error (Markup)
+Penyebab       : Deklarasi DOCTYPE tidak valid.
+Perbaikan      : Mengubah menjadi deklarasi HTML5.
+Kode Baru      :
+<!DOCTYPE html>
+
+------------------------------------------------------------------
+
+9. BEST PRACTICE (LABEL FORM)
+------------------------------------------------------------------
+File           : form-daftar.php
+Baris (Est)    : Bagian input
+Kode Awal      :
+<label for="nama">Nama: </label>
+<input type="text" name="nama" />
+Pesan Error    : Tidak ada pesan error; klik pada label tidak memfokuskan input.
+Jenis Error    : Accessibility / Poor Practice
+Penyebab       : Atribut for pada label mencari id, sedangkan input hanya punya name.
+Perbaikan      : Menambahkan id pada input, textarea, dan select.
+Kode Baru      :
+<input type="text" id="nama" name="nama" />
+
+------------------------------------------------------------------
